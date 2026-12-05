@@ -1,11 +1,11 @@
 ![image](https://user-images.githubusercontent.com/106916061/179006347-497d24c0-9bd6-45b7-8c49-d5cc8ecfe5d7.png)
 # VFlow – Bambu Studio modification
 
-This repository is an unofficial Bambu Studio modification based on Bambu Studio 2.9.1.70. It adds volumetric-flow-based percentage input to selected print-speed settings while retaining the original absolute mm/s input.
+VFlow is an unofficial modification of Bambu Studio 2.9.1.70, maintained in this repository by Zoli1990. It adds volumetric-flow-based percentage input to selected print-speed settings while retaining the original absolute mm/s input. This project is independent and is not affiliated with or endorsed by Bambu Lab.
 Bambu Studio is a cutting-edge, feature-rich slicing software.  
 It contains project-based workflows, systematically optimized slicing algorithms, and an easy-to-use graphic interface, bringing users an incredibly smooth printing experience.
 
-Prebuilt Windows, macOS 64-bit and Linux releases are available through the [github releases page](https://github.com/bambulab/BambuStudio/releases/).
+VFlow prebuilt binaries are not published yet. When available, downloads will be listed on the [VFlow releases page](https://github.com/Zoli1990/vflowspeed/releases/). For official Bambu Studio releases, visit the [Bambu Lab releases page](https://github.com/bambulab/BambuStudio/releases/).
 
 Bambu Studio is based on [PrusaSlicer](https://github.com/prusa3d/PrusaSlicer) by Prusa Research, which is from [Slic3r](https://github.com/Slic3r/Slic3r) by Alessandro Ranellucci and the RepRap community.
 
@@ -73,24 +73,24 @@ VFlow determines the nominal speed needed to reach the requested volumetric flow
 The generated G-code should be used to verify the final speed and flow on a specific model, because cooling and geometry-dependent constraints can change the actual motion speed.
 
 # How to compile
-Following platforms are currently supported to compile:
+
+The VFlow-specific changes have been built on Windows 64-bit. macOS and Linux builds for this VFlow modification have not yet been verified.
+
+The following build guides are maintained by the upstream Bambu Studio project:
 - Windows 64-bit, [Compile Guide](https://github.com/bambulab/BambuStudio/wiki/Windows-Compile-Guide)
 - Mac 64-bit, [Compile Guide](https://github.com/bambulab/BambuStudio/wiki/Mac-Compile-Guide)
 - Linux, [Compile Guide](https://github.com/bambulab/BambuStudio/wiki/Linux-Compile-Guide)
-  - currently we only provide linux appimages on [github releases](https://github.com/bambulab/BambuStudio/releases) for Ubuntu/Fedora, and a [flathub version](https://flathub.org/apps/com.bambulab.BambuStudio) can be used for all the linux platforms
 
+For official Bambu Studio binaries, see the [upstream releases page](https://github.com/bambulab/BambuStudio/releases).
 # Report issue
-You can add an issue to the [github tracker](https://github.com/bambulab/BambuStudio/issues) if **it isn't already present.**
+For VFlow-specific bugs and feature requests, use the [VFlow issue tracker](https://github.com/Zoli1990/vflowspeed/issues). For issues affecting unmodified Bambu Studio, check the [upstream Bambu Studio issue tracker](https://github.com/bambulab/BambuStudio/issues).
 
 # License
-Bambu Studio is licensed under the GNU Affero General Public License, version 3. Bambu Studio is based on PrusaSlicer by PrusaResearch.
 
-PrusaSlicer is licensed under the GNU Affero General Public License, version 3. PrusaSlicer is owned by Prusa Research. PrusaSlicer is originally based on Slic3r by Alessandro Ranellucci.
+This repository distributes the VFlow-modified Bambu Studio source under the GNU Affero General Public License, version 3 (AGPL-3.0). The VFlow-specific modifications in this repository are covered by the same license. See the [LICENSE](LICENSE) file for the full license text.
 
-Slic3r is licensed under the GNU Affero General Public License, version 3. Slic3r was created by Alessandro Ranellucci with the help of many other contributors.
+Bambu Studio is based on [PrusaSlicer](https://github.com/prusa3d/PrusaSlicer) by Prusa Research. PrusaSlicer is based on [Slic3r](https://github.com/Slic3r/Slic3r), originally created by Alessandro Ranellucci with contributions from the RepRap community. Original copyright notices and applicable third-party licenses must be retained.
 
-The GNU Affero General Public License, version 3 ensures that if you use any part of this software in any way (even behind a web server), your software must be released under the same license.
+The AGPL-3.0 contains conditions concerning modified versions, distribution and certain forms of network use. The exact obligations depend on the circumstances; this summary does not replace the full license text.
 
-The bambu networking plugin is based on non-free libraries. It is optional to the Bambu Studio and provides extended networking functionalities for users.
-By default, after installing Bambu Studio without the networking plugin, you can initiate printing through the SD card after slicing is completed.
-
+The optional Bambu networking plugin relies on non-free libraries and is not included in this repository. Its installation and redistribution are separate from this source-code license and subject to the applicable Bambu Lab and third-party terms. Do not assume it can be bundled with VFlow releases.
