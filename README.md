@@ -72,6 +72,17 @@ VFlow determines the nominal speed needed to reach the requested volumetric flow
 
 The generated G-code should be used to verify the final speed and flow on a specific model, because cooling and geometry-dependent constraints can change the actual motion speed.
 
+# Development status
+
+The latest development notes, verified results, known limitations and next test steps are maintained in [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md).
+
+**Status as of 2026-12-07:**
+- The Network Plugin metadata request, automatic ZIP download and normal installation were successfully tested on 2026-12-06 using the Product API environment.
+- The earlier HTTP 403 was traced to the internal build using the PRE environment; the same build succeeded after switching to Product.
+- The Product host default for a fresh internal-build configuration is not yet fixed.
+- The installer/packaging flow, clean-install validation, full network account features and complete VFlow/G-code/physical-print validation remain pending.
+- VFlow-specific macOS and Linux builds have not yet been verified.
+
 # How to compile
 
 The VFlow-specific changes have been built on Windows 64-bit. macOS and Linux builds for this VFlow modification have not yet been verified.
