@@ -218,6 +218,7 @@ A GitHub ellenőrzés során megállapított állapot:
 - A repóban három helyi build/diff segédfájl volt verziókezelés alatt; eltávolításuk és ignore szabályuk bekerült a repository karbantartásába.
 - A korábbi WinGet workflow a hivatalos `Bambulab.BambuStudio` csomagazonosítóra publikált volna. Ez VFlowSpeed esetében félrevezető.
 - A Homebrew workflow olyan Bambu Studio nevű DMG csomagokat várt, amelyeket a jelenlegi build pipeline nem állít elő.
+- A macOS CI CMake 3.31.0 kinyeréséhez explicit `homebrew/core` tapot és lokális formula módot állít be; a következő Actions futásban kell igazolni.
 - A két, VFlowSpeedhez nem igazított publikáló workflow eltávolításra került, amíg nincs a projektnek saját, ellenőrzött kiadási folyamata.
 - A Build All workflow main ágra igazítása bekerült. A javítás utáni első GitHub Actions futás elindult a dokumentációs commiton (run ID: 48665862568); az eredményét még ellenőrizni kell.
 
