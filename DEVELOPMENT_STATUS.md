@@ -219,7 +219,7 @@ A GitHub ellenőrzés során megállapított állapot:
 - A korábbi WinGet workflow a hivatalos `Bambulab.BambuStudio` csomagazonosítóra publikált volna. Ez VFlowSpeed esetében félrevezető.
 - A Homebrew workflow olyan Bambu Studio nevű DMG csomagokat várt, amelyeket a jelenlegi build pipeline nem állít elő.
 - A két, VFlowSpeedhez nem igazított publikáló workflow eltávolításra került, amíg nincs a projektnek saját, ellenőrzött kiadási folyamata.
-- A Build All workflow main ágra igazítása bekerült; az első sikeres, ezt követő CI buildet még ellenőrizni kell.
+- A Build All workflow main ágra igazítása bekerült. A javítás utáni első GitHub Actions futás elindult a dokumentációs commiton (run ID: 48665862568); az eredményét még ellenőrizni kell.
 
 ### Eltávolított, nem termékforrás fájlok
 

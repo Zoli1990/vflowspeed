@@ -16,6 +16,10 @@ on:
       - 'BuildFedora.sh'
       - 'BuildMac.sh'
       - 'build_win.bat'
+      # Reusable CI workflow changes should also be validated.
+      - '.github/workflows/build_check_cache.yml'
+      - '.github/workflows/build_deps.yml'
+      - '.github/workflows/build_bambu.yml'
 
   pull_request:
     branches:
