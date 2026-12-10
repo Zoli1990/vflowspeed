@@ -221,6 +221,9 @@ A GitHub ellenőrzés során megállapított állapot:
 - A macOS CI CMake 3.31.0 kinyeréséhez explicit `homebrew/core` tapot és lokális formula módot állít be; a következő Actions futásban kell igazolni.
 - A két, VFlowSpeedhez nem igazított publikáló workflow eltávolításra került, amíg nincs a projektnek saját, ellenőrzött kiadási folyamata.
 - A Build All workflow main ágra igazítása bekerült. A javítás utáni első GitHub Actions futás elindult a dokumentációs commiton (run ID: 48665862568); az eredményét még ellenőrizni kell.
+- Az első CI-futásban kiderült, hogy a közvetlenül indított gyökérszintű shell scriptek Git-módja `100644` volt. A `BuildLinux.sh`, `BuildMac.sh`, `BuildFedora.sh`, `DockerBuild.sh`, `DockerEntrypoint.sh` és `DockerRun.sh` most `100755` móddal szerepel.
+- A Build All path filter a `build_check_cache.yml`, `build_deps.yml` és `build_bambu.yml` változásaira is figyel, de a saját `build_all.yml` fájlváltozását nem futtatja automatikusan; a nagy mátrix kézzel is indítható.
+- A shell-jogosultság és Homebrew core tap javítása utáni teljes CI-futás ID-ja: `48666454715`; a dokumentum frissítésekor még függőben volt.
 
 ### Eltávolított, nem termékforrás fájlok
 
