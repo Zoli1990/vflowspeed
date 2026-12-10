@@ -1,107 +1,227 @@
-![image](https://user-images.githubusercontent.com/106916061/179006347-497d24c0-9bd6-45b7-8c49-d5cc8ecfe5d7.png)
-# VFlow – Bambu Studio modification
+![Bambu Studio interface](https://user-images.githubusercontent.com/106916061/179006347-497d24c0-9bd6-45b7-8c49-d5cc8ecfe5d7.png)
 
-VFlow is an unofficial modification of Bambu Studio 2.9.1.70, maintained in this repository by Zoli1990. It adds volumetric-flow-based percentage input to selected print-speed settings while retaining the original absolute mm/s input. This project is independent and is not affiliated with or endorsed by Bambu Lab.
-Bambu Studio is a cutting-edge, feature-rich slicing software.  
-It contains project-based workflows, systematically optimized slicing algorithms, and an easy-to-use graphic interface, bringing users an incredibly smooth printing experience.
+# VFlowSpeed
 
-VFlow prebuilt binaries are not published yet. When available, downloads will be listed on the [VFlow releases page](https://github.com/Zoli1990/vflowspeed/releases/). For official Bambu Studio releases, visit the [Bambu Lab releases page](https://github.com/bambulab/BambuStudio/releases/).
+**VFlowSpeed is an unofficial Bambu Studio modification that adds volumetric-flow-based percentage input to selected print-speed settings.** It retains the original absolute speed input in mm/s and adds a second way to describe a speed: as a percentage of the selected filament's configured maximum volumetric flow.
 
-Bambu Studio is based on [PrusaSlicer](https://github.com/prusa3d/PrusaSlicer) by Prusa Research, which is from [Slic3r](https://github.com/Slic3r/Slic3r) by Alessandro Ranellucci and the RepRap community.
+The project is based on Bambu Studio **02.09.01.70**. It is developed independently and is not affiliated with, endorsed by, or supported by Bambu Lab.
 
-See the [wiki](https://github.com/bambulab/BambuStudio/wiki) and the [documentation directory](https://github.com/bambulab/BambuStudio/tree/master/doc) for more information.
+> **Development status:** VFlowSpeed is under active development. No public VFlowSpeed binary release or finished end-user installer is currently published.
 
-# What are Bambu Studio's main features?
-Key features are:
-- Basic slicing features & GCode viewer
-- Multiple plates management
-- Remote control & monitoring
-- Auto-arrange objects
-- Auto-orient objects
-- Hybrid/Tree/Normal support types, Customized support
-- multi-material printing and rich painting tools
-- multi-platform (Win/Mac/Linux) support
-- Global/Object/Part level slicing parameters
+- **Source code:** https://github.com/Zoli1990/vflowspeed
+- **Releases:** https://github.com/Zoli1990/vflowspeed/releases
+- **Development and test log:** [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md)
+- **VFlow issue tracker:** https://github.com/Zoli1990/vflowspeed/issues
+- **Upstream project:** https://github.com/bambulab/BambuStudio
 
-Other major features are:
-- Advanced cooling logic controlling fan speed and dynamic print speed
-- Auto brim according to mechanical analysis
-- Support arc path(G2/G3)
-- Support STEP format
-- Assembly & explosion view
-- Flushing transition-filament into infill/object during filament change
+---
 
-# VFlow printing speed
+## Contents
 
-VFlow adds volumetric-flow-based speed input to five existing print-speed settings. The user can continue entering an absolute speed in mm/s or enter a percentage of the selected filament's `Max volumetric speed` directly in the same field.
+- [Why VFlowSpeed?](#why-vflowspeed)
+- [How VFlow speed input works](#how-vflow-speed-input-works)
+- [Supported speed settings](#supported-speed-settings)
+- [Understanding Max volumetric speed](#understanding-max-volumetric-speed)
+- [Other speed and cooling limits](#other-speed-and-cooling-limits)
+- [Examples](#examples)
+- [Network Plugin and Product Host](#network-plugin-and-product-host)
+- [Build status and platform support](#build-status-and-platform-support)
+- [Building from source](#building-from-source)
+- [Repository layout](#repository-layout)
+- [Testing and reporting issues](#testing-and-reporting-issues)
+- [Upstream project and license](#upstream-project-and-license)
 
-## How to enter a speed
+## Why VFlowSpeed?
 
-- `50` means an absolute print speed of `50 mm/s`.
-- `50%` means a target flow equal to 50% of the selected filament's `Max volumetric speed`.
-- `100%` targets the filament's full configured maximum volumetric flow.
+A conventional print-speed field specifies a linear movement speed, normally in millimetres per second. The amount of filament that must be melted and extruded at that speed depends on the extrusion geometry. A setting that is suitable for a narrow line may request too much material flow when used with a wider or taller line.
 
-The percentage is converted to a linear print speed (`mm/s`) using the actual extrusion cross-section of each toolpath, including its line width and layer height. The same percentage can therefore produce different linear speeds for paths with different cross-sections.
+VFlowSpeed lets the user express the requested speed relative to a filament's **Max volumetric speed**. The slicer converts that volumetric-flow target into the corresponding linear movement speed for the extrusion path being processed.
 
-For example, with a filament `Max volumetric speed` of `10 mm³/s`, a `50%` setting targets `5 mm³/s`. The slicer calculates the corresponding `mm/s` speed from each path's actual cross-section.
+This makes one percentage-based setting meaningful across toolpaths with different extrusion cross-sections, while preserving the original mm/s input for users who prefer to specify an exact linear speed.
 
-## Filament Max volumetric speed
+VFlowSpeed is a speed-input and conversion feature. It is **not** an automatic flow-calibration system, does not measure a filament, and does not determine the correct Max volumetric speed for a material. That value still needs to be configured appropriately in the filament profile.
 
-The filament's `Max volumetric speed` now has two related roles:
+## How VFlow speed input works
 
-1. It is the reference value for percentage-based print speeds. For example, `50%` targets half of this value.
-2. It remains the upper volumetric-flow limit for both percentage-based and absolute `mm/s` speed settings.
+The same speed field accepts either an absolute number or a percentage:
 
-There is no separate `Target VFlow` filament setting. To speed up or slow down a percentage-based print profile for a different filament, adjust the filament's `Max volumetric speed` value instead of recalculating every feature speed.
+| Input | Meaning |
+|---|---|
+| `50` | Absolute print speed of 50 mm/s |
+| `50%` | Target 50% of the selected filament's Max volumetric speed |
+| `100%` | Target the filament's full configured Max volumetric speed |
+
+A percentage is first converted into a volumetric-flow target:
+
+~~~text
+Target flow (mm³/s) = percentage / 100 × filament Max volumetric speed
+~~~
+
+The slicer then converts that flow target into a linear speed for the extrusion path. Conceptually:
+
+~~~text
+Linear speed (mm/s) = target flow (mm³/s) / path extrusion volume per mm (mm³/mm)
+~~~
+
+The effective extrusion volume per millimetre depends on the path's extrusion geometry. Consequently, the same percentage can produce different mm/s values for different line widths, layer heights, or extrusion paths. This is expected: the percentage describes the target volumetric flow, not a fixed linear speed.
+
+### Input behaviour
+
+- A value without a percent sign remains an absolute mm/s value.
+- A value ending in `%` is interpreted relative to the selected filament's Max volumetric speed.
+- The percentage reference comes from the active filament profile.
+- There is no separate VFlow target field that must be configured.
+- Changing the filament's Max volumetric speed changes the reference used by percentage-based values.
+- The original absolute mm/s workflow remains available.
 
 ## Supported speed settings
 
-VFlow percentage input is currently supported by these existing settings in the Speed category/tab:
+Percentage-based VFlow input is currently implemented for these five existing settings in the Speed category:
 
-- Inner wall
-- Outer wall
-- Sparse infill
-- Internal solid infill
-- Top surface
+1. **Inner wall**
+2. **Outer wall**
+3. **Sparse infill**
+4. **Internal solid infill**
+5. **Top surface**
 
-Other speed settings remain unchanged and continue to use their existing input behavior.
+Other speed settings retain their original input behaviour. VFlow is intentionally scoped to the five settings above; it does not convert every speed field in the application.
 
-## Interaction with cooling and other speed limits
+## Understanding Max volumetric speed
 
-VFlow determines the nominal speed needed to reach the requested volumetric flow. It does not override other slicer limits. Maximum print speed, acceleration, overhang rules, minimum layer-time cooling slowdowns and other existing constraints can reduce the final speed written to G-code. The filament's maximum volumetric speed also remains a hard upper flow limit; percentages above `100%` do not currently bypass it.
+The filament's **Max volumetric speed** has two connected roles:
 
-The generated G-code should be used to verify the final speed and flow on a specific model, because cooling and geometry-dependent constraints can change the actual motion speed.
+1. **Percentage reference.** For example, if the value is 10 mm³/s, entering 50% requests 5 mm³/s.
+2. **Upper volumetric-flow limit.** The configured maximum remains a cap for both percentage-based and absolute mm/s speed settings.
 
-# Development status
+Percentage input does not bypass the filament's maximum volumetric-flow limit. A value above 100% is not a way to force the extruder beyond that configured cap.
 
-The latest development notes, verified results, known limitations and next test steps are maintained in [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md).
+The quality and usefulness of percentage-based input therefore depend on the Max volumetric speed value in the selected filament profile. An incorrectly high value can request more flow than the material and hotend can reliably handle; an overly conservative value can unnecessarily limit print speed.
 
-**Status as of 2026-12-07:**
-- The Network Plugin metadata request, automatic ZIP download and normal installation were successfully tested on 2026-12-06 using the Product API environment.
-- The earlier HTTP 403 was traced to the internal build using the PRE environment; the same build succeeded after switching to Product.
-- The Product host default for a fresh internal-build configuration is not yet fixed.
-- The installer/packaging flow, clean-install validation, full network account features and complete VFlow/G-code/physical-print validation remain pending.
-- VFlow-specific macOS and Linux builds have not yet been verified.
+## Other speed and cooling limits
 
-# How to compile
+VFlowSpeed calculates a nominal linear speed for the requested flow. It does not remove or bypass the slicer's other motion, geometry, or cooling constraints.
 
-The VFlow-specific changes have been built on Windows 64-bit. macOS and Linux builds for this VFlow modification have not yet been verified.
+The final speed can still be reduced by, among other things:
 
-The following build guides are maintained by the upstream Bambu Studio project:
-- Windows 64-bit, [Compile Guide](https://github.com/bambulab/BambuStudio/wiki/Windows-Compile-Guide)
-- Mac 64-bit, [Compile Guide](https://github.com/bambulab/BambuStudio/wiki/Mac-Compile-Guide)
-- Linux, [Compile Guide](https://github.com/bambulab/BambuStudio/wiki/Linux-Compile-Guide)
+- maximum print-speed limits;
+- acceleration and motion-planning limits;
+- overhang and bridge rules;
+- minimum layer-time constraints;
+- cooling slowdowns and fan-related logic;
+- the filament's Max volumetric speed limit.
 
-For official Bambu Studio binaries, see the [upstream releases page](https://github.com/bambulab/BambuStudio/releases).
-# Report issue
-For VFlow-specific bugs and feature requests, use the [VFlow issue tracker](https://github.com/Zoli1990/vflowspeed/issues). For issues affecting unmodified Bambu Studio, check the [upstream Bambu Studio issue tracker](https://github.com/bambulab/BambuStudio/issues).
+A percentage value should therefore be treated as a **requested flow target**, not a guarantee that every matching toolpath will run at the corresponding nominal speed.
 
-# License
+Always inspect the sliced preview and generated G-code when validating a profile. The G-code is the relevant place to check the speeds the slicer actually emits for a particular model and configuration.
 
-This repository distributes the VFlow-modified Bambu Studio source under the GNU Affero General Public License, version 3 (AGPL-3.0). The VFlow-specific modifications in this repository are covered by the same license. See the [LICENSE](LICENSE) file for the full license text.
+## Examples
 
-Bambu Studio is based on [PrusaSlicer](https://github.com/prusa3d/PrusaSlicer) by Prusa Research. PrusaSlicer is based on [Slic3r](https://github.com/Slic3r/Slic3r), originally created by Alessandro Ranellucci with contributions from the RepRap community. Original copyright notices and applicable third-party licenses must be retained.
+Assume the selected filament profile has a Max volumetric speed of **10 mm³/s**.
 
-The AGPL-3.0 contains conditions concerning modified versions, distribution and certain forms of network use. The exact obligations depend on the circumstances; this summary does not replace the full license text.
+| Speed field input | Requested flow target |
+|---|---:|
+| 25% | 2.5 mm³/s |
+| 50% | 5.0 mm³/s |
+| 75% | 7.5 mm³/s |
+| 100% | 10.0 mm³/s |
 
-The optional Bambu networking plugin relies on non-free libraries and is not included in this repository. Its installation and redistribution are separate from this source-code license and subject to the applicable Bambu Lab and third-party terms. Do not assume it can be bundled with VFlow releases.
+The resulting linear speed is calculated separately for each extrusion path. A wider or taller extrusion normally has a greater volume per millimetre, so it needs a lower linear speed to deliver the same volumetric flow.
+
+For this filament, 50% continues to mean a 5 mm³/s flow target, but it does not mean every supported feature will print at the same mm/s value.
+
+## Network Plugin and Product Host
+
+VFlowSpeed is based on Bambu Studio and retains its upstream network and device integration code. The optional Bambu networking plugin is separate from this source repository and is not bundled with the VFlowSpeed source.
+
+A manual Product Host test on **2026-12-06** successfully completed the plugin metadata request, automatic Windows plugin ZIP download, and normal plugin installation. An earlier test using the PRE environment returned an HTTP 403 at the metadata request; the same build and machine succeeded after changing the environment to Product. This result applies to that tested scenario and should not be interpreted as a universal explanation for every HTTP 403 response.
+
+The Product Host default for a fresh VFlowSpeed profile and the behaviour of existing saved host selections are part of the current local development work. They must be verified with a clean profile before being described as a completed release feature.
+
+The plugin relies on proprietary Bambu Lab and third-party components. Its availability, download, installation, and licensing are separate from the AGPL-3.0 source license for this repository. Do not assume that the plugin can be redistributed or bundled with VFlowSpeed.
+
+## Build status and platform support
+
+VFlow-specific compilation has been verified on **Windows 11 x64** with:
+
+- Visual Studio Community 2022, version 17.14.45;
+- the Visual Studio 17 2022 CMake generator;
+- CMake;
+- the Bambu Studio dependency bundle;
+- a Windows x64 Release configuration.
+
+A Release build of the application target has completed successfully. A staged install tree from an earlier build was launched and checked. The latest local changes for Product Host defaults and the Developer Tools visibility option still require a fresh Release build and clean-profile verification.
+
+| Platform | VFlow-specific status |
+|---|---|
+| Windows x64 | Release build verified; latest local configuration changes pending rebuild and retest |
+| macOS | VFlow-specific build not yet verified |
+| Linux | VFlow-specific build not yet verified |
+
+The repository contains upstream Windows, macOS, and Linux build scripts. Their presence does not mean that the VFlow-specific changes have been tested on all those platforms.
+
+No public VFlowSpeed binary release or finished end-user installer is currently published. The successful staged install-tree test should not be confused with a finished Windows installer.
+
+## Building from source
+
+VFlowSpeed uses the Bambu Studio CMake build system and dependency layout. A fresh build requires the toolchain and dependencies documented by the upstream project. Start with the relevant upstream guide:
+
+- [Windows compile guide](https://github.com/bambulab/BambuStudio/wiki/Windows-Compile-Guide)
+- [macOS compile guide](https://github.com/bambulab/BambuStudio/wiki/Mac-Compile-Guide)
+- [Linux compile guide](https://github.com/bambulab/BambuStudio/wiki/Linux-Compile-Guide)
+
+### Windows: build an already configured tree
+
+From the repository root, after CMake configuration and dependency setup have completed successfully:
+
+~~~powershell
+cmake --build .\build --config Release --target BambuStudio_app_gui --parallel 4
+~~~
+
+The target name is inherited from Bambu Studio. It builds the Windows GUI launcher and its application dependency. The configured build tree and dependency paths must match the machine being used; this command is **not** a complete clean-machine dependency bootstrap.
+
+The VFlow development environment used a dependency prefix under `D:/dep_win_new/usr/local`. That is a developer-machine path, not a required installation path for other contributors.
+
+### Build configuration notes
+
+VFlowSpeed keeps upstream Bambu Studio build options distinct from VFlow-specific options. In particular, do not set `BBL_RELEASE_TO_PUBLIC` to 1 merely to hide an internal UI tab: that option changes upstream behaviour beyond the visibility of the Developer Tools page.
+
+The current local working copy introduces a separate `VFLOW_SHOW_DEVELOPER_TOOLS` CMake option, defaulting to 0. This work still requires a fresh Release build and has not yet been merged into the repository's main source snapshot.
+
+## Repository layout
+
+| Path | Purpose |
+|---|---|
+| `src/` | Main C++ application, slicer engine, GUI, and supporting libraries |
+| `resources/` | Application resources, profiles, images, UI files, and translations |
+| `deps/` | Third-party dependency build definitions |
+| `tests/` and `t/` | C++ and Perl-based upstream test suites |
+| `.github/workflows/` | Build and dependency workflows |
+| `version.inc` | Application version and CMake-level build settings |
+| `DEVELOPMENT_STATUS.md` | Development history, test evidence, open work, and next steps |
+
+## Testing and reporting issues
+
+When reporting a VFlow-specific issue, include as much of the following as possible:
+
+- VFlowSpeed version and Git commit;
+- operating system and build configuration;
+- printer model, nozzle size, and filament profile;
+- the five supported speed-field values, including whether each value uses mm/s or %;
+- filament Max volumetric speed;
+- layer height and relevant line widths;
+- sliced preview observations and a small G-code excerpt where applicable;
+- whether the issue reproduces with the same profile after restarting the application.
+
+For speed or flow discrepancies, include the model or a minimal reproducible project where possible. A screenshot of the settings alone may not be sufficient to determine the path geometry and the other constraints applied by the slicer.
+
+Use the [VFlowSpeed issue tracker](https://github.com/Zoli1990/vflowspeed/issues) for VFlow-specific bugs and feature requests. For issues that also occur in unmodified Bambu Studio, consult the [upstream issue tracker](https://github.com/bambulab/BambuStudio/issues).
+
+## Upstream project and license
+
+VFlowSpeed is derived from [Bambu Studio](https://github.com/bambulab/BambuStudio), which is based on [PrusaSlicer](https://github.com/prusa3d/PrusaSlicer) by Prusa Research. PrusaSlicer in turn derives from [Slic3r](https://github.com/Slic3r/Slic3r), originally created by Alessandro Ranellucci with contributions from the RepRap community.
+
+This repository's source is distributed under the **GNU Affero General Public License, version 3 (AGPL-3.0)**. The VFlow-specific source modifications in this repository are covered by the same license. See [LICENSE](LICENSE) for the full text. Preserve original copyright notices and applicable third-party license notices.
+
+The AGPL-3.0 includes requirements relating to distribution of modified versions and certain forms of network use. This README is a project summary, not legal advice; consult the complete license text for the applicable obligations.
+
+VFlowSpeed is an independent community modification. Bambu Studio, Bambu Lab, and related product names are used only to identify the upstream project and related components.

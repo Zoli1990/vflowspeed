@@ -1,280 +1,289 @@
 # VFlowSpeed – fejlesztési és tesztelési napló
 
-**Utolsó frissítés:** 2026-12-07  
+**Utolsó frissítés:** 2026-12-10  
 **Repository:** https://github.com/Zoli1990/vflowspeed  
-**Alap:** Bambu Studio 2.9.1.70 fork  
-**Ellenőrzött build platform:** Windows 11, Visual Studio 2022  
-**Állapot:** a Network Plugin automatikus letöltése és normál telepítése sikeres; az installer és a teljes VFlow funkcionális tesztelése még hátravan.
+**Alapverzió:** Bambu Studio 02.09.01.70  
+**Aktív ág:** main  
+**Ellenőrzött VFlow buildplatform:** Windows 11 x64, Visual Studio Community 2022 17.14.45  
+**Kiadási állapot:** fejlesztés alatt; publikus VFlowSpeed bináris és végleges telepítő még nincs.
 
-Ez a dokumentum a README rövid fejlesztési állapotát egészíti ki. A bizonyított eredményeket elkülöníti a még nyitott feladatoktól.
-
----
-
-## 1. Aktuális állapot – 2026-12-07
-
-### Bizonyított eredmények
-
-- A VFlow módosítás Windows 64 bites környezetben fordítható.
-- A VFlow százalékos sebességbevitele bekerült az öt támogatott sebességmezőbe; a részletes működést a README „VFlow printing speed” fejezete írja le.
-- A korábbi szeletelés közbeni összeomlás javítása a 0bc17c6 commitban szerepelt: „Fix VFlow speed map helper references”.
-- 2026-12-06-án a saját buildből sikeres volt a Network Plugin metadata-lekérése, a ZIP automatikus letöltése és a normál plugintelepítés.
-- A plugin letöltéséhez nem kellett libcurl-, OpenSSL-, TLS- vagy proxybeállítást módosítani.
-
-### Még nem tekinthető késznek
-
-- A Product host alapértelmezésének fork-kompatibilis beállítása új konfigurációnál.
-- Az installer/csomagolási folyamat feltérképezése és tesztelése.
-- A tiszta telepítés és az első indítás ellenőrzése.
-- A Network Plugin telepítésén túli teljes hálózati funkciók, például a fiókba bejelentkezés és a távoli funkciók ellenőrzése.
-- A VFlow teljes szeletelési, G-code- és valós nyomtatási tesztje, beleértve a ventilátorvezérlésre gyakorolt hatást.
-- macOS- és Linux-build: a VFlow-módosítás ezeken a platformokon még nincs igazolva.
+Ez a dokumentum a README részletesebb fejlesztési naplója. Elkülöníti a bizonyított működést, a helyi forrásban elkészült, de még újra nem fordított módosításokat, valamint a ténylegesen nyitott teszteket.
 
 ---
 
-## 2. VFlow működési modell
+## 1. Összefoglaló
 
-A VFlow a támogatott sebességmezőkben kétféle bevitelt kezel:
+A VFlowSpeed a Bambu Studio 02.09.01.70 verziójára épülő fork. A fő saját funkció a volumetrikus sebességhez viszonyított százalékos sebességbevitel az öt kijelölt nyomtatási sebességmezőben.
 
-- A sima szám abszolút nyomtatási sebesség mm/s-ban.
-- A százalékjelű érték a kiválasztott filament Max volumetric speed értékének százaléka.
+A projekt két külön munkaterületre oszlik:
 
-Példa: 10 mm³/s filament maximum esetén az 50% célértéke 5 mm³/s.
+- **Távoli GitHub main:** a legutóbb publikált forrásállapot.
+- **Helyi fejlesztői munkakönyvtár:** a december 10-i Windows build-, install-tree-, alkalmazásidentitás-, Product Host- és Developer Tools-módosítások.
 
-A kívánt lineáris sebesség kiszámításakor a szeletelő az adott szerszámpálya tényleges keresztmetszetét veszi figyelembe, így a vonalszélességet és a rétegmagasságot is. Azonos százalék ezért eltérő vonalszélességű vagy rétegmagasságú pályákon eltérő mm/s értéket eredményezhet.
+A december 10-én helyben elkészült Product Host és Developer Tools módosítások CMake-konfigurálása sikeres volt, de az ezek utáni Release build és tiszta profilteszt még hátravan. A helyi módosításokat a megfelelő build- és működési tesztek előtt nem szabad kész kiadásként dokumentálni.
 
-A filament Max volumetric speed két szerepe:
-1. Ez a százalékos célérték referenciaalapja.
-2. Felső volumetrikus korlátként továbbra is érvényes az abszolút mm/s bevitelre is.
+## 2. VFlow funkció – implementált működés
 
-A százalékos érték nem írja felül a többi szeletelőkorlátot. A maximális nyomtatási sebesség, gyorsulás, túlnyúlási szabályok és hűtés miatti lassítás csökkentheti a tényleges mozgási sebességet. A 100% feletti célérték sem lépheti át a filament Max volumetric speed korlátját.
+### 2.1 Beviteli modell
 
-A százalékos bevitel jelenleg az alábbi öt beállításban támogatott:
+A támogatott sebességmezőkben kétféle érték használható:
+
+- Sima szám: abszolút nyomtatási sebesség mm/s-ban.
+- Százalékjelű szám: a kiválasztott filament Max volumetric speed értékének százaléka.
+
+Példa: 10 mm³/s filamentmaximum mellett az 50% célértéke 5 mm³/s.
+
+A program a célzott volumetrikus áramlást alakítja vissza lineáris sebességgé. Az átalakítás az adott extrudálási pálya egységnyi hosszra jutó anyagtérfogatával számol, ezért a vonalszélesség és a rétegmagasság változásával a kapott mm/s érték is változhat.
+
+### 2.2 Támogatott mezők
+
+A százalékos bevitel jelenleg az alábbi öt beállításban van implementálva:
+
 - Inner wall
 - Outer wall
 - Sparse infill
 - Internal solid infill
 - Top surface
 
-A tényleges eredményt minden esetben a szeletelési előnézetben és a generált G-code-ban kell ellenőrizni.
+Más sebességmezők az eredeti Bambu Studio viselkedést használják.
 
----
+### 2.3 Max volumetric speed szerepe
 
-## 3. Network Plugin – sikeres teszt, 2026-12-06
+A filament Max volumetric speed két szerepet tölt be:
 
-A saját Bambu Studio build Network Test funkciójában a plugin teljes automatikus letöltési útvonala sikeres volt.
+1. A százalékos célérték referenciaalapja.
+2. Felső volumetrikus korlát az abszolút mm/s és a százalékos sebességbevitel mellett is.
 
-A sikeres teszt főbb adatai:
-- Plugin verzió: 02.09.01.54
-- Letöltött csomag: win_02.09.01.54.zip
-- CDN: public-cdn.bblmw.com
-- A Network Test naplója 100%-os letöltést és „test plugin download ok” eredményt jelzett.
-- A felhasználó ezután a normál plugintelepítést is lefuttatta; az szintén sikeres volt.
+Nincs külön VFlow target filamentbeállítás. A százalékos sebesség referenciaértékét a filament Max volumetric speed paramétere adja.
 
-Ez a metadata-lekérés, a CDN-ről történő ZIP-letöltés és a normál telepítés sikerét bizonyítja. Önmagában nem bizonyítja még az összes későbbi hálózati funkció, például a távoli nyomtatás vagy felügyelet teljes működését.
+A 100% feletti célérték nem jelent korlátlan extrudálási lehetőséget; a Max volumetric speed felső korlát marad.
 
----
+### 2.4 Egyéb korlátok
 
-## 4. A korábbi HTTP 403 hiba oka – PRE és Product A/B teszt
+A VFlow nem írja felül a szeletelő többi korlátozását. A ténylegesen kiírt sebességet tovább csökkentheti a maximális nyomtatási sebesség, a gyorsulás, az overhang/bridge logika, a hűtés, a minimális rétegidő és más mozgás- vagy geometriai feltétel.
 
-### A build és a konfiguráció
+A célérték és a generált G-code-ban szereplő végleges sebesség nem feltétlenül azonos.
 
-A saját build generált fejlécében a teszt idején ez szerepelt:
+### 2.5 Fontosabb VFlow commitok a GitHub main ágon
 
-- SLIC3R_APP_NAME = BambuStudio
-- BBL_RELEASE_TO_PUBLIC = 0
-- BBL_INTERNAL_TESTING = 1
+- `7789256` – VFlow v1.
+- `0bc17c6` – VFlow speed map helper referenciáinak javítása.
+- `aa4aaf2`, `6baab8a`, `f2dd671` – sebesség- és filament-flow tooltip szövegek tisztázása és fordítási sablonja.
+- `496219a` – magyar VFlow tooltip fordítások.
+- `70763d9` – fordított magyar MO fájl frissítése.
+- `1541b39` – VFlow dokumentáció pontosítása.
 
-Ez belső tesztelési buildet jelentett.
+## 3. Korábban bizonyított teszteredmények
 
-A belső konfigurációs fájl:
-  
-    %APPDATA%\BambuStudioInternal\BambuStudio.conf
+### 3.1 Network Plugin letöltése – 2026-12-06
 
-A teszt előtti konfigurációban:
-- iot_environment = "2"
-- region = "Asia-Pacific"
+A saját Bambu Studio buildben a Network Test funkcióval sikeres volt:
 
-A forrásban definiált környezetazonosítók:
-- DEV = "0"
-- QA = "1"
-- PRE = "2"
-- PRODUCT = "3"
+- a plugin metadata lekérése;
+- a Windows plugin ZIP automatikus letöltése;
+- a letöltött plugin normál telepítése.
 
-A belső build az iot_environment értékét használta a környezet kiválasztásához. A "2" PRE környezetet eredményezett. A PRE API-host:
+Tesztelt csomag: `win_02.09.01.54.zip`. A napló 100%-os letöltést és sikeres pluginletöltést jelzett.
 
-    https://api-pre.bambulab.net/
+Ez a teszt a Product környezet manuális kiválasztásával történt. Nem bizonyítja önmagában az összes távoli nyomtatási, szinkronizálási és fiókfunkció teljes működését.
 
-A Preferences felület Host Setting részében a Product host kiválasztása és mentése után a konfigurációban ez szerepelt:
+### 3.2 PRE/Product A/B teszt
 
-- iot_environment = "3"
-- region = "Asia-Pacific"
+A korábbi HTTP 403 hibánál a konfiguráció:
 
-Ezzel a régióval a country code feloldása „Others” eredményt adott, így a Product hosthoz a publikus API-cím használódott:
+- PRE: `iot_environment = "2"`
+- Product: `iot_environment = "3"`
 
-    https://api.bambulab.com/
+A tesztelt gépen és buildben a PRE környezet metadata-kérése HTTP 403-at adott. Ugyanaz a build Product környezetre állítva sikeresen lekérte a metadata adatokat, letöltötte a ZIP-et és telepítette a plugint.
 
-### A/B teszteredmény
+Ez a tesztelt esetben a környezetválasztás szerepét támasztja alá. Nem szabad minden HTTP 403 hibát automatikusan PRE/Product konfigurációs problémának tekinteni.
 
-| Teszt | Környezet | Eredmény |
+### 3.3 Windows Release build
+
+2026-12-09 és 2026-12-10 között a Windows x64 Release build sikeresen lefutott az alkalmazás GUI céljára:
+
+~~~powershell
+cmake --build D:\Mi\Desktop\vflowspeed\build --config Release --target BambuStudio_app_gui --parallel 4
+~~~
+
+A VFlowSpeed app identity módosítása után:
+
+- a Release build exit code 0 eredménnyel végződött;
+- a BambuStudio.dll újraépült;
+- a bambu-studio.exe wrapper up-to-date állapotban maradt, ezért nem kellett újraépülnie.
+
+Ezek az eredmények a Product Host és Developer Tools módosítások előtti konfigurációra vonatkoznak.
+
+### 3.4 Staging install-tree
+
+Korábban a CMake install staging folyamata sikeres volt:
+
+- a teljes install-tree staging könyvtár létrejött;
+- az EXE és DLL hash egyezett a build kimenetével;
+- a kritikus DLL-ek és erőforrások jelenlétét ellenőriztük;
+- a staging példány elindult, a felhasználói teszt szerint megfelelően működött.
+
+Ez **telepítési könyvtárba staging**, nem végleges Windows installer. A staging teszt az új Product Host és Developer Tools változások előtt készült.
+
+## 4. Helyi forrásban elkészült, újraellenőrzésre váró módosítások
+
+Az alábbi munka a helyi munkakönyvtárban elkészült, de a dokumentáció frissítésekor még nem szerepelt a GitHub main forráskódjában.
+
+### 4.1 Alkalmazásidentitás
+
+A helyi módosítások célja:
+
+- a felhasználó által látható alkalmazásnév VFlowSpeed;
+- az ablak- és alkalmazásidentitás elkülönítése a hivatalos Bambu Studio példánytól;
+- a BambuStudio fordítási kulcs megőrzése, hogy a meglévő magyar fordítás betöltése ne törjön;
+- `BBL_INTERNAL_TESTING=0`, hogy a splash screen ne „Internal Version” jelöléssel induljon;
+- `BBL_RELEASE_TO_PUBLIC=0` megtartása, hogy ne változzon meg más, ehhez nem kapcsolódó upstream működés;
+- az eredeti Bambu logó egyelőre marad.
+
+Tiszta profillal történő első indításkor ellenőrizni kell az alkalmazás adatkönyvtárát és azt, hogy az új VFlowSpeed profil nem keveredik a hivatalos Bambu Studio profiljával.
+
+### 4.2 Product Host alapértelmezés
+
+A Network Plugin tesztből kiderült, hogy a Product API-környezet a megfelelő alapérték a tesztelt felhasználói pluginletöltéshez.
+
+A helyi AppConfig módosítás az új, még nem inicializált konfigurációra a Product környezet azonosítóját állítja be:
+
+- Product: `iot_environment = "3"`
+- PRE: `iot_environment = "2"`
+
+A cél az, hogy az új VFlowSpeed profil automatikusan Product Hostot használjon. A már meglévő profil tárolt környezetválasztását nem szabad minden indításkor felülírni.
+
+**Még tesztelendő:**
+
+1. Indítás teljesen új VFlowSpeed profillal.
+2. Konfiguráció ellenőrzése: `iot_environment = "3"`.
+3. Network Test lefuttatása kézi hostváltás nélkül.
+4. Plugin metadata és ZIP automatikus letöltése.
+5. Normál plugintelepítés.
+6. Régi konfiguráció tesztje, hogy a mentett hostválasztás változatlan marad.
+
+### 4.3 Developer Tools fül elrejtése
+
+A hivatalos Bambu Studio Developer Tools füle a `BBL_RELEASE_TO_PUBLIC` feltételhez kapcsolódik. A VFlowSpeedben ezt a megoldást nem használjuk a felhasználói felület elrejtésére, mert a publikus build jelző más, a host- és hálózati viselkedést is érintő upstream logikát szabályoz.
+
+A helyi módosítás bevezet egy külön CMake-kapcsolót:
+
+- `VFLOW_SHOW_DEVELOPER_TOOLS=0`: a fül rejtett;
+- `VFLOW_SHOW_DEVELOPER_TOOLS=1`: a fül fejlesztői buildben ismét elérhető.
+
+A felhasználói alapérték 0. A fejlesztői kód megmarad, nem töröltük.
+
+2026-12-10-én a CMake konfiguráció sikeres volt, és a generált fejlécben ellenőriztük:
+
+- `VFLOW_SHOW_DEVELOPER_TOOLS 0`
+- `BBL_INTERNAL_TESTING 0`
+- `BBL_RELEASE_TO_PUBLIC 0`
+
+**A fenti konfiguráció után a Release build még nem futott le.** Ezért a Developer Tools elrejtése jelenleg forrás- és konfigurációs szinten előkészített, de alkalmazásban még nem validált.
+
+### 4.4 Install-tree és buildkonfiguráció
+
+A helyi CMake-módosítások célja, hogy a generált install szabályok staging könyvtárba is megbízhatóan telepítsék az alkalmazást, anélkül, hogy a régi MCUT CPack metadata beállításait összekevernénk a Bambu Studio csomagolásával.
+
+A régi, MCUT 1.2.0-hoz tartozó CPackConfig.cmake nem tekintendő VFlowSpeed telepítőkonfigurációnak. Nem szabad ebből Windows installert generálni.
+
+## 5. Helyi Git-módosítások és szinkronizálási státusz
+
+A helyi munkakönyvtárban a dokumentáció frissítése előtt módosított fájlok:
+
+- `CMakeLists.txt`
+- `src/CMakeLists.txt`
+- `src/libslic3r/AppConfig.cpp`
+- `src/libslic3r/libslic3r.h`
+- `src/libslic3r/libslic3r_version.h.in`
+- `src/slic3r/GUI/GUI_App.cpp`
+- `src/slic3r/GUI/NetworkTestDialog.cpp`
+- `src/slic3r/GUI/Preferences.cpp`
+- `src/slic3r/GUI/WebDownPluginDlg.cpp`
+- `version.inc`
+
+A C++ fájlokban korábban ellenőrzött, felhasználó által készített módosításokat nem szabad felülírni. A következő kódcommit előtt újra ellenőrizni kell a Git státuszt, a diffet és a védett fájlok hash-eit.
+
+A helyi kód és a GitHub main szinkronizálását csak a friss Release build és a tiszta profilteszt után célszerű elvégezni.
+
+## 6. Repository audit – 2026-12-10
+
+A GitHub ellenőrzés során megállapított állapot:
+
+- A repository alapértelmezett ága `main`.
+- A korábbi Build All workflow push és pull request feltételei `master` ágra mutattak, így a normál main fejlesztési folyamat nem indított automatikus buildet.
+- Az ellenőrzéskor nem volt korábbi GitHub Actions workflow run.
+- A GitHub Releases listája üres volt; publikus előre fordított kiadás nem volt közzétéve.
+- A repository licencbeállítása AGPL-3.0.
+- A repóban három helyi build/diff segédfájl volt verziókezelés alatt; eltávolításuk és ignore szabályuk bekerült a repository karbantartásába.
+- A korábbi WinGet workflow a hivatalos `Bambulab.BambuStudio` csomagazonosítóra publikált volna. Ez VFlowSpeed esetében félrevezető.
+- A Homebrew workflow olyan Bambu Studio nevű DMG csomagokat várt, amelyeket a jelenlegi build pipeline nem állít elő.
+- A két, VFlowSpeedhez nem igazított publikáló workflow eltávolításra került, amíg nincs a projektnek saját, ellenőrzött kiadási folyamata.
+- A Build All workflow main ágra igazítása bekerült; az első sikeres, ezt követő CI buildet még ellenőrizni kell.
+
+### Eltávolított, nem termékforrás fájlok
+
+- `build-log.txt`: gépspecifikus buildnapló helyi Windows-útvonalakkal és buildkimenettel.
+- `diff_summary.txt`: régi, két helyi munkakönyvtár közötti diff-jelentés, amely nem a VFlow dokumentáció része.
+- `src/slic3r/GUI/mrgtmp0`: ideiglenes, kiterjesztés nélküli fejlécmásolat; nem hivatkozott forrásfájl.
+
+A megfelelő útvonalak bekerültek a `.gitignore` fájlba, hogy ne kerüljenek vissza véletlenül.
+
+## 7. Tesztmátrix
+
+| Terület | Állapot | Megjegyzés |
 |---|---|---|
-| Első Network Plugin teszt | PRE, iot_environment = "2" | HTTP 403, Cloudflare hiba a metadata-kérésnél |
-| Ugyanaz a build, ugyanaz a gép és hálózat | Product, iot_environment = "3" | Metadata sikeres, ZIP-letöltés 100%-ig |
-| Normál plugintelepítés | Product | Sikeres |
+| VFlow százalékos input – öt mező | Implementálva | Az öt mező és tooltip szövegek bekerültek |
+| VFlow speed map helper crash | Javítva | 0bc17c6 |
+| Magyar VFlow tooltip fordítás | Beépítve | 496219a és 70763d9 |
+| Windows x64 Release build | Korábban sikeres | A legutóbbi Product Host / Developer Tools változás utáni build hátravan |
+| Staging install-tree indítás | Korábbi builddel sikeres | Új build után meg kell ismételni |
+| Network Plugin metadata és ZIP letöltés | Sikeres | Product Host manuális kiválasztásával, 2026-12-06 |
+| Normál Network Plugin telepítés | Sikeres | Ugyanabban a Product tesztben |
+| Product Host új profil alapértéke | Kódmódosítás kész, teszt függőben | Kézi hostváltás nélküli ellenőrzés kell |
+| Meglévő hostbeállítás megőrzése | Teszt függőben | Régi konfigurációval ellenőrizendő |
+| Developer Tools rejtése | CMake-konfiguráció sikeres, build függőben | Tiszta profillal a GUI-ban ellenőrizendő |
+| VFlow G-code sebességvalidáció | Részben vizsgált | Minden mezőt és geometriát végig kell tesztelni |
+| Ventilátor/hűtés és VFlow kölcsönhatás | Nyitott | G-code és valós nyomtatás szükséges |
+| Teljes fiók-/felhőfunkciók | Nem igazolt | Plugintelepítés nem bizonyítja az összes hálózati funkciót |
+| Windows installer | Nem készült | A staging install-tree nem telepítő |
+| macOS VFlow build | Nem tesztelt | Nyitott |
+| Linux VFlow build | Nem tesztelt | Nyitott |
+| Publikus bináris kiadás | Nincs | Releases üres |
 
-A tesztelt hiba oka tehát a nem megfelelő API-környezet használata volt. Ezt az A/B teszt közvetlenül alátámasztja. Nem szabad ebből azt általánosítani, hogy minden Cloudflare 403 hiba környezetbeállításból ered.
+## 8. Következő munkasorrend
 
-Nem volt szükség:
-- libcurl frissítésére;
-- OpenSSL vagy TLS beállítás módosítására;
-- User-Agent vagy TLS-fingerprint utánzására;
-- proxy használatára;
-- a ZIP kézi letöltésére vagy bemásolására.
+1. A Product Host és Developer Tools változások utáni Windows x64 Release build.
+2. A generált fejléc és CMake cache ellenőrzése.
+3. Új, tiszta VFlowSpeed profil első indítása.
+4. A felhasználó számára látható alkalmazásnév és adatkönyvtár ellenőrzése.
+5. Developer Tools fül hiányának ellenőrzése.
+6. Product Host ellenőrzése `iot_environment = "3"` értékkel, kézi váltás nélkül.
+7. Plugin metadata, ZIP letöltés és normál telepítés újratesztelése.
+8. Régi profil ellenőrzése, hogy a korábban mentett hostválasztás nem változott.
+9. Friss CMake install staging könyvtár előállítása és elindítása.
+10. Az öt VFlow mező tesztje eltérő vonalszélességekkel és rétegmagasságokkal.
+11. A G-code sebességek összevetése a VFlow célértékkel és a többi korlátozó tényezővel.
+12. Ventilátorvezérlés és hűtési lassítás ellenőrzése.
+13. Kontrollált fizikai nyomtatás.
+14. A helyi kódmódosítások diff- és hash-ellenőrzése, majd szinkronizálása GitHub main ágra.
+15. Első main CI build ellenőrzése az ágfigyelés javítása után.
+16. A tényleges portable csomag / installer követelményeinek megtervezése.
+17. Publikus kiadás előtt képernyőképek, angol felhasználói leírás és kiadási jegyzetek elkészítése.
 
-### A Host Setting felületi útvonala
+## 9. Kiadás előtti minimum
 
-A teszt során a beállítás helye:
-1. Preferences
-2. Developer / belső fejlesztői beállítások
-3. Host Setting
-4. Product host
-5. debug save button
-6. Yes megerősítés
+Publikus VFlowSpeed kiadás csak akkor legyen megjelölve késznek, ha legalább az alábbiak teljesülnek:
 
-A mentés kijelentkeztetést kér, frissíti a country code értékét, majd elmenti az AppConfig beállításait.
+- friss Release build a végleges forrásból;
+- tiszta profil első indítása;
+- külön VFlowSpeed alkalmazásidentitás ellenőrzése;
+- Developer Tools rejtett alapállapotának ellenőrzése;
+- Product Host automatikus alapértelmezése;
+- Network Plugin automatikus letöltése és telepítése;
+- az öt VFlow mező G-code szintű ellenőrzése;
+- a végleges install-tree tiszta gépen vagy elkülönített tesztkörnyezetben elindítható;
+- licenc- és harmadik féltől származó komponensek ellenőrzése;
+- kiadási jegyzetek és ismert korlátozások közzététele.
 
----
-
-## 5. A pluginhibakereséshez kapcsolódó forrásmódosítások
-
-A 2026-12-07-i helyi Git-diff három módosított fájlt mutatott. Ezek a módosítások ekkor még nem voltak commitolva; a dokumentációs változtatástól külön kell őket kezelni.
-
-### 5.1 GUI_App.cpp – metadata JSON feldolgozás
-
-A plugin metadata válasz feldolgozása célzottabb lett:
-- ellenőrzi a message mező meglétét, típusát és success értékét;
-- ellenőrzi a resources tömb meglétét és típusát;
-- csak objektum resource elemeket dolgoz fel;
-- a type mezőt kis- és nagybetűtől függetlenül a slicer/plugins/cloud értékhez hasonlítja;
-- a URL mezőt csak akkor fogadja el, ha szöveg és nem üres;
-- a megfelelő resource URL kiválasztása után kilép a ciklusból, így későbbi elemek nem írják felül;
-- a verziót naplózza, ha a válasz tartalmazza;
-- hibás JSON vagy nem megfelelő válasz esetén naplóz.
-
-A függvény ezt követő kódja ellenőrzi, hogy maradt-e üres a download_url. Ilyenkor a pluginletöltés sikertelen állapotot ad vissza, nem indul el üres URL-lel a ZIP-letöltés.
-
-### 5.2 NetworkTestDialog.cpp – hibafázisok megkülönböztetése
-
-A Network Test hibaüzenetei fázisjelölést kaptak:
-- phase=plugin metadata request
-- phase=plugin ZIP download
-
-Ezek alapján egy naplóból megkülönböztethető, hogy a metadata API-kérés vagy a CDN-ről történő ZIP-letöltés hibázott-e.
-
-### 5.3 WebDownPluginDlg.cpp – státuszfrissítés
-
-A DownPluginFrame::ShowPluginStatus() elejéről kikerült az a korai szűrés, amely csak a százalékértéket vizsgálta, és azonos értéknél nem továbbította a státuszt.
-
-Ennek oka, hogy a percent = 0 értékű hibastátuszt egy korábbi, azonos százalékot észlelő frissítés elnyomhatta, így a Retry / hibaállapot nem feltétlenül jelent meg.
-
-Lehetséges mellékhatás: azonos százalékértéknél több UI-frissítés történhet. Később finomítható státuszkód és százalék együttes vizsgálatával.
-
----
-
-## 6. Nyitott feladat – Product host alapértelmezés
-
-A forrásban jelenleg a publikus build alapértéke Product ("3"), a belső build alapértéke PRE ("2"). Ez azt jelenti, hogy teljesen új belső konfiguráció esetén a fork jelenleg PRE környezetből indul.
-
-A fork pluginhasználati céljához az új konfiguráció alapértelmezésének Product hostnak kell lennie, miközben a DEV / QA / PRE kézi kiválasztási lehetőségét meg kell őrizni.
-
-A megoldás lehet:
-- fork-specifikus alapértelmezés vagy build opció, amely nem változtatja meg szükségtelenül az upstream fejlesztői viselkedést; vagy
-- más, a forkban egyértelműen elkülönített alapérték-megoldás.
-
-Fontos: az alapérték módosítása csak az üres vagy még nem létező beállításra hat. A már létező konfigurációban tárolt "2" értéket nem írja át automatikusan. A meglévő tesztkonfigurációt külön kell kezelni; felhasználói beállítást nem szabad gondolkodás nélkül felülírni.
-
-Ezt a módosítást külön kódváltozásként kell tesztelni, új/tiszta konfigurációval.
-
----
-
-## 7. Build és fejlesztői környezet
-
-A legutóbb dokumentált fejlesztői környezet:
-- Windows 11
-- Visual Studio Community 2022, 17.14.45
-- Bambu Studio alapverzió: 2.9.1.70
-- CMake dependency prefix: D:/dep_win_new/usr/local
-- Release build cél: BambuStudio
-
-Korábban a következő soros Release build sikeres volt:
-
-    cmake --build build --config Release --target BambuStudio --parallel 1
-
-A --parallel 8 beállításnál korábban LNK1104 hiba jelentkezett a BambuStudio.dll linkelésekor. Emiatt a továbbiakban elsőként a --parallel 1 használata javasolt; ez nem jelenti azt, hogy minden párhuzamos build szükségszerűen hibás.
-
-A teljes build több tíz percig, akár egy óránál tovább is tarthat, ezért csak indokolt esetben indítsuk újra.
-
-A ripgrep (rg) nem volt elérhető a PowerShell PATH-ban. Helyette használható:
-
-    Get-ChildItem .\src -Recurse -File -Include *.h,*.hpp,*.cpp |
-        Select-String -Pattern "keresett_szöveg"
-
----
-
-## 8. Installer és teljes tesztelés – következő munkaszakasz
-
-Az installer pipeline pontos megismerése előtt ne feltételezzünk Inno Setup, NSIS, WiX vagy CPack használatot. Először a repository tényleges build- és csomagolási konfigurációját kell felderíteni.
-
-Javasolt sorrend:
-1. A jelenlegi helyi Git-állapot és a három kódmódosítás megőrzése.
-2. A Product host alapértelmezésének kialakítása.
-3. Az installer/csomagolási megoldás azonosítása a forrásban.
-4. A megfelelő Release binárisok és az installer buildfolyamat ellenőrzése.
-5. Installer készítése.
-6. Telepítés tiszta tesztkörnyezetbe vagy külön felhasználói konfigurációval.
-7. Első indítás, alkalmazáskönyvtár, konfiguráció és Product host ellenőrzése.
-8. Network Plugin automatikus letöltés és telepítés újbóli ellenőrzése.
-9. Bambu-fiókba bejelentkezés és a további hálózati funkciók tesztje.
-10. VFlow szeletelési és G-code tesztek.
-11. Ventilátorvezérlés és VFlow-alapú sebesség kölcsönhatásának vizsgálata.
-12. Kontrollált valós nyomtatás.
-
-### VFlow tesztelési lista
-
-- Sima szám bevitele: abszolút mm/s.
-- Százalékos bevitel: a filament Max volumetric speed százaléka.
-- A Max volumetric speed felső korlátként működik százalékos és abszolút bevitel esetén.
-- Eltérő vonalszélesség és rétegmagasság mellett a számított mm/s érték megfelelően változik.
-- Az öt támogatott mező mindegyikének ellenőrzése.
-- Speed map / szeletelési előnézet ellenőrzése.
-- A végleges sebesség ellenőrzése a G-code-ban.
-- Hűtési lassítás és ventilátorvezérlés vizsgálata.
-- Valós nyomtatás összevetése a szeletelési és G-code eredményekkel.
-
----
-
-## 9. Tesztelési naplózási szabály
-
-Minden érdemi tesztnél rögzítsük:
-- dátum;
-- repository commit SHA;
-- alkalmazásverzió és buildtípus;
-- konfiguráció és API-környezet (Product / PRE stb.);
-- printer, nozzle, filament és releváns szeletelési paraméterek, ha nyomtatási tesztről van szó;
-- pontos tesztlépések;
-- elvárt eredmény;
-- tényleges eredmény;
-- hibanapló vagy képernyőkép, ha releváns.
-
-A „működik” és „még nincs tesztelve” állapotokat mindig külön kell kezelni.
-
----
-
-## 10. Következő mérföldkő
-
-A következő cél egy tiszta telepítésből indítható saját VFlowSpeed kiadás, amely:
-- új konfigurációnál helyes Product API-környezetet használ;
-- az opcionális Network Plugint automatikusan le tudja tölteni és telepíteni;
-- stabilan indul és szeletel;
-- a VFlow sebességszámítása G-code és valós nyomtatás alapján ellenőrizhető.
-
-A Network Plugin letöltése és telepítése már sikeres mérföldkő. Az installer és a teljes VFlow funkcionális validációja még nyitott feladat.
+A bizonyított teszt és a még csak konfigurált vagy lefordításra váró módosítás minden esetben külön státuszt kapjon.
