@@ -3,34 +3,46 @@ name: Build all
 on:
   push:
     branches:
-     - master
+      - main
     paths:
-     - 'deps/**'
-     - 'src/**'
-     - '**/CMakeLists.txt'
-     - 'version.inc'
-     - 'bbl/**'
-     - 'resources/**'
-     - ".github/workflows/build_*.yml"
+      - 'deps/**'
+      - 'src/**'
+      - '**/CMakeLists.txt'
+      - 'CMakePresets.json'
+      - 'version.inc'
+      - 'bbl/**'
+      - 'resources/**'
+      - 'BuildLinux.sh'
+      - 'BuildFedora.sh'
+      - 'BuildMac.sh'
+      - 'build_win.bat'
+      # Reusable CI workflow changes should also be validated.
+      - '.github/workflows/build_check_cache.yml'
+      - '.github/workflows/build_deps.yml'
+      - '.github/workflows/build_bambu.yml'
 
   pull_request:
     branches:
-     - master
+      - main
     paths:
-     - 'deps/**'
-     - 'src/**'
-     - '**/CMakeLists.txt'
-     - 'version.inc'
-     - ".github/workflows/build_*.yml"
-     - 'BuildLinux.sh'
-     - 'build_win.bat'
-    
-  workflow_dispatch: # manual dispatch
-      inputs:
-        build-deps-only:
-            description: 'Only build dependencies (bypasses caching)'
-            type: boolean
-            default: false
+      - 'deps/**'
+      - 'src/**'
+      - '**/CMakeLists.txt'
+      - 'CMakePresets.json'
+      - 'version.inc'
+      - 'bbl/**'
+      - 'resources/**'
+      - 'BuildLinux.sh'
+      - 'BuildFedora.sh'
+      - 'BuildMac.sh'
+      - 'build_win.bat'
+
+  workflow_dispatch:
+    inputs:
+      build-deps-only:
+        description: 'Only build dependencies (bypasses caching)'
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
