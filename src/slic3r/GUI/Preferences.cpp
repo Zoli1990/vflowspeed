@@ -1321,7 +1321,7 @@ void PreferencesDialog::create()
     add_tab(_CTX(L_CONTEXT("3D", "Preference"), "Preference"), create_3d_tab());
     add_tab(_CTX(L_CONTEXT("Other", "Preference"), "Preference"), create_other_tab());
 
-#if !BBL_RELEASE_TO_PUBLIC
+#if !BBL_RELEASE_TO_PUBLIC && VFLOW_SHOW_DEVELOPER_TOOLS
     add_tab(_L("Developer Tools"), create_developer_tab());
 #endif
 

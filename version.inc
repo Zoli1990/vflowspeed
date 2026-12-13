@@ -11,6 +11,11 @@ if(NOT DEFINED BBL_INTERNAL_TESTING)
 set(BBL_INTERNAL_TESTING "1")
 endif()
 
+# VFlowSpeed: show the Developer Tools tab only in developer builds.
+if(NOT DEFINED VFLOW_SHOW_DEVELOPER_TOOLS)
+set(VFLOW_SHOW_DEVELOPER_TOOLS "0")
+endif()
+
 # The build_version should start from 50 in master branch
 
 set(SLIC3R_VERSION "02.09.01.70")
