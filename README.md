@@ -1,7 +1,7 @@
 ![image](https://user-images.githubusercontent.com/106916061/179006347-497d24c0-9bd6-45b7-8c49-d5cc8ecfe5d7.png)
-# VFlow – Bambu Studio modification
+# VFlowSpeed – Bambu Studio modification
 
-VFlow is an unofficial modification of Bambu Studio 2.9.1.70, maintained in this repository by Zoli1990. It adds volumetric-flow-based percentage input to selected print-speed settings while retaining the original absolute mm/s input. This project is independent and is not affiliated with or endorsed by Bambu Lab.
+VFlowSpeed is an independent, unofficial public beta based on Bambu Studio 2.9.1.70, maintained by Zoli1990. Its proposed release designation is `1.0.0-beta.1` for release planning only; the application's version metadata is unchanged. It adds volumetric-flow-based percentage input to selected print-speed settings while retaining absolute mm/s input. It is not affiliated with or endorsed by Bambu Lab.
 Bambu Studio is a cutting-edge, feature-rich slicing software.  
 It contains project-based workflows, systematically optimized slicing algorithms, and an easy-to-use graphic interface, bringing users an incredibly smooth printing experience.
 
@@ -31,57 +31,37 @@ Other major features are:
 - Assembly & explosion view
 - Flushing transition-filament into infill/object during filament change
 
-# VFlow printing speed
+# VFlowSpeed printing speeds
 
-VFlow adds volumetric-flow-based speed input to five existing print-speed settings. The user can continue entering an absolute speed in mm/s or enter a percentage of the selected filament's `Max volumetric speed` directly in the same field.
+Project philosophy: **“More control, not more complexity.”**
 
-## How to enter a speed
+VFlowSpeed addresses a common profile-maintenance problem: a process speed written only in `mm/s` does not adapt when the selected filament has a different volumetric-flow capability. In five existing speed fields, a value such as `70%` expresses a target relative to the active filament's configured **Max volumetric speed (MVS)**. A plain number such as `70` remains an absolute `70 mm/s` value.
 
-- `50` means an absolute print speed of `50 mm/s`.
-- `50%` means a target flow equal to 50% of the selected filament's `Max volumetric speed`.
-- `100%` targets the filament's full configured maximum volumetric flow.
+The maintainer reports that the original motivation was easier PETG speed tuning without recalculating every feature's absolute speed for each filament.
 
-The percentage is converted to a linear print speed (`mm/s`) using the actual extrusion cross-section of each toolpath, including its line width and layer height. The same percentage can therefore produce different linear speeds for paths with different cross-sections.
+MVS is the filament profile's configured upper volumetric-flow rate, in `mm³/s`. Reusing a percentage-based process profile across filaments lets each feature speed scale from that filament's MVS, instead of requiring a separate absolute speed profile for every material. MVS is not a promise that a printer can physically sustain that flow.
 
-For example, with a filament `Max volumetric speed` of `10 mm³/s`, a `50%` setting targets `5 mm³/s`. The slicer calculates the corresponding `mm/s` speed from each path's actual cross-section.
+Percentage input is supported for:
 
-## Filament Max volumetric speed
-
-The filament's `Max volumetric speed` now has two related roles:
-
-1. It is the reference value for percentage-based print speeds. For example, `50%` targets half of this value.
-2. It remains the upper volumetric-flow limit for both percentage-based and absolute `mm/s` speed settings.
-
-There is no separate `Target VFlow` filament setting. To speed up or slow down a percentage-based print profile for a different filament, adjust the filament's `Max volumetric speed` value instead of recalculating every feature speed.
-
-## Supported speed settings
-
-VFlow percentage input is currently supported by these existing settings in the Speed category/tab:
-
-- Inner wall
 - Outer wall
+- Inner wall
 - Sparse infill
 - Internal solid infill
 - Top surface
 
-Other speed settings remain unchanged and continue to use their existing input behavior.
+For each path, the slicer converts volumetric flow to linear speed using that path's extrusion geometry. For a non-bridge rounded-rectangle path, the implementation uses its actual line width and layer height; adaptive layer heights therefore produce path-specific `mm/s` values. Active-filament selection supplies that filament's MVS and extrusion flow ratio. The emitted G-code's E amount reflects the flow ratio, so an analyzer measuring filament-volume flow should account for it exactly once.
 
-## Interaction with cooling and other speed limits
+Example: with MVS `10 mm³/s` and `filament_flow_ratio = 0.98`, the expected commanded filament-volume flow is `6.86 mm³/s` at `70%`, or `9.80 mm³/s` at `100%`. With MVS `20 mm³/s`, the corresponding values are `13.72 mm³/s` and `19.60 mm³/s`. These are calculation targets, not guaranteed physical print rates. A percentage above `100%` does not bypass the MVS cap.
 
-VFlow determines the nominal speed needed to reach the requested volumetric flow. It does not override other slicer limits. Maximum print speed, acceleration, overhang rules, minimum layer-time cooling slowdowns and other existing constraints can reduce the final speed written to G-code. The filament's maximum volumetric speed also remains a hard upper flow limit; percentages above `100%` do not currently bypass it.
+For example, a process profile can use `Outer wall = 70%` and the other four supported fields at `100%`. Selecting a filament with a different MVS changes the volumetric reference while leaving that process profile reusable. If a fixed linear speed is desired, enter it without `%`, such as `50` for `50 mm/s`.
 
-The generated G-code should be used to verify the final speed and flow on a specific model, because cooling and geometry-dependent constraints can change the actual motion speed.
+Existing absolute `mm/s` settings remain available. Existing speed, flow, cooling, overhang, acceleration, and process constraints can lower the final G-code feedrate. First-layer wall speed and first-layer infill speed are separate absolute overrides in the current implementation.
 
-# Development status
+## Validation and release maturity
 
-The latest development notes, verified results, known limitations and next test steps are maintained in [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md).
+VFlowSpeed is an **independent public beta**, not a production-ready or universally compatible slicer. Source-level behavior and a Windows incremental Release build have been checked. The standalone validator's synthetic self-tests pass, and six original G-code files were verified against their SHA-256 manifest. Layer-cooling slowdown is the strongly supported explanation for the under-target group in one adaptive test file, although each segment's slowdown cannot be proven individually from the final G-code. Arc coverage is excluded from the standalone validator. Physical printing, firmware behavior, broader printer compatibility, and additional edge cases remain future beta-testing objectives.
 
-**Status as of 2026-12-07:**
-- The Network Plugin metadata request, automatic ZIP download and normal installation were successfully tested on 2026-12-06 using the Product API environment.
-- The earlier HTTP 403 was traced to the internal build using the PRE environment; the same build succeeded after switching to Product.
-- The Product host default for a fresh internal-build configuration is not yet fixed.
-- The installer/packaging flow, clean-install validation, full network account features and complete VFlow/G-code/physical-print validation remain pending.
-- VFlow-specific macOS and Linux builds have not yet been verified.
+See the [implementation notes](docs/vflowspeed/IMPLEMENTATION.md), [validation methodology and results](docs/vflowspeed/VALIDATION.md), [test cases](docs/vflowspeed/TEST_CASES.md), [limitations](docs/vflowspeed/LIMITATIONS.md), [development history](docs/vflowspeed/DEVELOPMENT_HISTORY.md), and [standalone G-code validator](tests/vflowspeed/README.md). Historical build, runtime, network-plugin, and open-test status is also recorded in [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md).
 
 # How to compile
 
