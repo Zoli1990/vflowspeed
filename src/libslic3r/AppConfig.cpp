@@ -480,7 +480,7 @@ void AppConfig::set_defaults()
     }
 #else
     if (get("iot_environment").empty()) {
-        set("iot_environment", "2");
+        set("iot_environment", ENV_PRODUCT_HOST);
     }
 #endif
 

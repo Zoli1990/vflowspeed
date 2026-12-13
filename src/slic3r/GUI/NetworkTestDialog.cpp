@@ -999,7 +999,7 @@ void NetworkTestDialog:: start_test_plugin_download(){
         })
         .on_error([&result, this](std::string body, std::string error, unsigned int status) {
             BOOST_LOG_TRIVIAL(error) << "[test_plugin_download] on_error: " << error << ", body = " << body;
-            wxString info = wxString::Format("status=%u, body=%s, error=%s", status, body, error);
+            wxString info = wxString::Format("phase=plugin metadata request; status=%u, body=%s, error=%s", status, body, error);
             this->update_status(TEST_PLUGIN_JOB, "test plugin download failed");
             this->update_status(-1, info);
             result = -1;
@@ -1055,7 +1055,7 @@ void NetworkTestDialog:: start_test_plugin_download(){
         })
         .on_error([this, &result](std::string body, std::string error, unsigned int status) {
             BOOST_LOG_TRIVIAL(error) << "[test_plugin_download] downloading... on_error: " << error << ", body = " << body;
-            wxString info = wxString::Format("status=%u, body=%s, error=%s", status, body, error);
+            wxString info = wxString::Format("phase=plugin ZIP download; status=%u, body=%s, error=%s", status, body, error);
             this->update_status(TEST_PLUGIN_JOB, "test plugin download failed");
             this->update_status(-1, info);
             result = -1;

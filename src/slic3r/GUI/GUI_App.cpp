@@ -1723,50 +1723,52 @@ int GUI_App::download_plugin(std::string name, std::string package_name, Install
     BOOST_LOG_TRIVIAL(info) << "[download_plugin]: check the plugin from " << url;
     http_url.timeout_connect(TIMEOUT_CONNECT)
         .timeout_max(TIMEOUT_RESPONSE)
-        .on_complete(
-        [&download_url](std::string body, unsigned status) {
+        .on_complete([&download_url, name](std::string body, unsigned status) {
             try {
-                json j = json::parse(body);
-                std::string message = j["message"].get<std::string>();
+                json response = json::parse(body);
 
-                if (message == "success") {
-                    json resource = j.at("resources");
-                    if (resource.is_array()) {
-                        for (auto iter = resource.begin(); iter != resource.end(); iter++) {
-                            Semver version;
-                            std::string url;
-                            std::string type;
-                            std::string vendor;
-                            std::string description;
-                            for (auto sub_iter = iter.value().begin(); sub_iter != iter.value().end(); sub_iter++) {
-                                if (boost::iequals(sub_iter.key(), "type")) {
-                                    type = sub_iter.value();
-                                    BOOST_LOG_TRIVIAL(info) << "[download_plugin]: get version of settings's type, " << sub_iter.value();
-                                }
-                                else if (boost::iequals(sub_iter.key(), "version")) {
-                                    version = *(Semver::parse(sub_iter.value()));
-                                }
-                                else if (boost::iequals(sub_iter.key(), "description")) {
-                                    description = sub_iter.value();
-                                }
-                                else if (boost::iequals(sub_iter.key(), "url")) {
-                                    url = sub_iter.value();
-                                }
-                            }
-                            BOOST_LOG_TRIVIAL(info) << "[download_plugin 1]: get type " << type << ", version " << version.to_string() << ", url " << url;
-                            download_url = url;
-                        }
-                    }
-                }
-                else {
+                const auto message_it = response.find("message");
+                if (message_it == response.end() || !message_it->is_string() || message_it->get<std::string>() != "success") {
                     BOOST_LOG_TRIVIAL(info) << "[download_plugin 1]: get version of plugin failed, body=" << body;
+                    return;
                 }
+
+                const auto resources_it = response.find("resources");
+                if (resources_it == response.end() || !resources_it->is_array()) {
+                    BOOST_LOG_TRIVIAL(info) << "[download_plugin 1]: resources missing or invalid";
+                    return;
+                }
+
+                for (const auto &resource : *resources_it) {
+                    if (!resource.is_object()) continue;
+
+                    const auto type_it = resource.find("type");
+                    if (type_it == resource.end() || !type_it->is_string() || !boost::iequals(type_it->get<std::string>(), "slicer/" + name + "/cloud")) { continue; }
+
+                    const auto url_it = resource.find("url");
+                    if (url_it == resource.end() || !url_it->is_string()) continue;
+
+                    const std::string candidate_url = url_it->get<std::string>();
+                    if (candidate_url.empty()) continue;
+
+                    download_url = candidate_url;
+
+                    const auto version_it = resource.find("version");
+                    if (version_it != resource.end() && version_it->is_string()) {
+                        BOOST_LOG_TRIVIAL(info) << "[download_plugin 1]: selected plugin version " << version_it->get<std::string>() << ", url " << download_url;
+                    } else {
+                        BOOST_LOG_TRIVIAL(info) << "[download_plugin 1]: selected plugin url " << download_url;
+                    }
+
+                    break;
+                }
+
+                if (download_url.empty()) { BOOST_LOG_TRIVIAL(info) << "[download_plugin 1]: no matching network plugin resource found"; }
+            } catch (...) {
+                BOOST_LOG_TRIVIAL(error) << "[download_plugin 1]: catch unknown exception while parsing response";
             }
-            catch (...) {
-                BOOST_LOG_TRIVIAL(error) << "[download_plugin 1]: catch unknown exception";
-                ;
-            }
-        }).on_error(
+        })
+        .on_error(
             [&result, &err_msg](std::string body, std::string error, unsigned int status) {
                 BOOST_LOG_TRIVIAL(error) << "[download_plugin 1] on_error: " << error<<", body = " << body;
                 err_msg += "[download_plugin 1] on_error: " + error + ", body = " + body;
